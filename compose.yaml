@@ -1,0 +1,12 @@
+# The database for the tests. The file is inside the container, so it stays
+# when the reconnect test restarts the container, and `docker compose down` removes it.
+services:
+  surrealdb:
+    image: surrealdb/surrealdb:v4.0.1
+    command: start surrealkv:/tmp/db
+    environment:
+      SURREAL_USER: root
+      SURREAL_PASS: root
+      SURREAL_BIND: 0.0.0.0:8000
+    ports:
+      - "8200:8000"
