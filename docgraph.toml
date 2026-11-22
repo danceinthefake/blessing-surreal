@@ -1,0 +1,5 @@
+# Node types for docgraph: each anchor id starts with the prefix of its document.
+
+[nodes.surreal]
+desc = "A section of README.md"
+rules = [{ dir = "to", targets = ["surreal"] }]
