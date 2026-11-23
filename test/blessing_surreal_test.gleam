@@ -283,3 +283,58 @@ fn jwt(key: String, ns: String, db: String, ac: String, id: String) -> String {
     )
   header <> "." <> body <> "." <> bit_array.base64_url_encode(signature, False)
 }
+
+@external(erlang, "blessing_surreal_test_ffi", "split_server")
+fn split_server(size: Int) -> Int
+
+/// A fake server sends each answer as a 64 KB first frame and a continuation
+/// frame, cut across three socket reads, as a slow network can.
+pub fn fragmented_answer_in_two_reads_test() {
+  let port = split_server(100_000)
+  let assert Ok(db) =
+    surreal.connect("ws://localhost:" <> int.to_string(port) <> "/rpc", 3000)
+  let assert Ok(100_000) =
+    surreal.query_one(
+      db,
+      "RETURN 1",
+      [],
+      decode.string |> decode.map(string.length),
+    )
+  // a second answer: the kept part of the first one does not leak into it
+  let assert Ok(100_000) =
+    surreal.query_one(
+      db,
+      "RETURN 2",
+      [],
+      decode.string |> decode.map(string.length),
+    )
+}
+
+/// SurrealDB sends an answer over 64 KB as a first frame and a continuation
+/// frame.
+pub fn answer_over_64_kb_test() {
+  let db = connect()
+  let assert Ok(200_000) =
+    surreal.query_one(
+      db,
+      "RETURN string::repeat('x', 200000)",
+      [],
+      decode.string |> decode.map(string.length),
+    )
+  // several large answers in a row, so a kept part does not leak into the next one
+  let assert Ok(70_000) =
+    surreal.query_one(
+      db,
+      "RETURN string::repeat('y', 70000)",
+      [],
+      decode.string |> decode.map(string.length),
+    )
+  // negative control: a small answer in one frame
+  let assert Ok(3) =
+    surreal.query_one(
+      db,
+      "RETURN string::repeat('z', 3)",
+      [],
+      decode.string |> decode.map(string.length),
+    )
+}
