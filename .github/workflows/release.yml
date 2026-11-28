@@ -58,7 +58,16 @@ jobs:
             echo "HEXPM_API_KEY secret is not configured in repository settings." >&2
             exit 1
           fi
-          gleam publish --yes
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [[ "$tag_version" == 0.* ]]; then
+            printf 'I am not using semantic versioning\n' | gleam publish --yes | tee publish.log
+          else
+            gleam publish --yes | tee publish.log
+          fi
+          if grep -q "Not publishing\." publish.log; then
+            echo "gleam publish aborted without publishing." >&2
+            exit 1
+          fi
 
       - name: Extract changelog section
         id: notes
