@@ -121,7 +121,7 @@ if [[ "$SKIP_TESTS" -eq 0 ]]; then
   docker compose up -d
   ready=0
   for _ in $(seq 1 30); do
-    if (echo >/dev/tcp/127.0.0.1/8200) 2>/dev/null; then
+    if curl -sf http://127.0.0.1:8200/health >/dev/null 2>&1; then
       ready=1
       break
     fi

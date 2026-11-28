@@ -4,16 +4,13 @@ A [SurrealDB](https://surrealdb.com) client for Gleam. It talks to the SurrealDB
 
 This package is not from SurrealDB Ltd, and they do not support it. "SurrealDB" is their name for their database.
 
-Status: early (0.1.0, not released). It works with SurrealDB v4.0.1. The JSON format is the only format now.
+Status: early (`0.1.0`). It works with SurrealDB v4.0.1. The JSON format is the only format now.
 
 <a id="surreal-install"></a>
 ## Install
 
-The package is not on Hex yet. Use a path dependency in `gleam.toml`:
-
-```toml
-[dependencies]
-blessing_surreal = { path = "../blessing-surreal" }
+```sh
+gleam add blessing_surreal
 ```
 
 <a id="surreal-use"></a>
@@ -81,11 +78,6 @@ Your server can sign a JWT for a user with the key of a `DEFINE ACCESS ... TYPE 
 
 A later version adds CBOR, which keeps these types.
 
-<a id="surreal-known-problem-in-stratus"></a>
-## Known problem in stratus
-
-In stratus 3.0.0, a WebSocket message that comes in fragments over two TCP reads is lost. The receive loop gives `state.incomplete` to `aggregate_frames`, but it never stores the incomplete frame. The next continuation frame then fails to join, and stratus drops it. SurrealDB 4.0.1 sends no compression and small answers in one frame, so this client has not seen the problem.
-
 <a id="surreal-tests"></a>
 ## Tests
 
@@ -101,7 +93,7 @@ gleam test
 ## Credits
 
 - [SurrealDB](https://surrealdb.com) by SurrealDB Ltd: the database and its RPC protocol.
-- [stratus](https://github.com/rawhat/stratus) by Alex Manning: the WebSocket client.
+- [gramps](https://github.com/rawhat/gramps) by Alex Manning: WebSocket frame and HTTP response codecs.
 - [gleam_json](https://github.com/gleam-lang/json), [gleam_http](https://github.com/gleam-lang/http), [gleam_erlang](https://github.com/gleam-lang/erlang), [gleam_otp](https://github.com/gleam-lang/otp), and [gleam_time](https://github.com/gleam-lang/time): JSON, requests, processes, and time.
 - [JSON Web Token (RFC 7519)](https://www.rfc-editor.org/rfc/rfc7519): the token format that the tests sign.
 

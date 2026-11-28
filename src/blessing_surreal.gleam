@@ -14,6 +14,7 @@
 //// If the WebSocket closes, the connection opens it again. It then signs in
 //// again, selects the database again, and starts each live query again.
 
+import blessing_surreal/internal/websocket
 import gleam/dict.{type Dict}
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
@@ -27,7 +28,6 @@ import gleam/otp/actor
 import gleam/result
 import gleam/string
 import gleam/time/timestamp.{type Timestamp}
-import stratus
 
 /// A connection to SurrealDB. It stays valid when the WebSocket closes and
 /// opens again.
@@ -281,9 +281,9 @@ pub fn parse_record_id(text: String) -> Result(RecordId, Nil) {
 // --- The connection actor ---------------------------------------------------
 //
 // The connection actor owns the session: credentials, database, live queries,
-// and the calls that wait for an answer. A second actor (stratus) owns the
-// WebSocket. When the WebSocket closes, the connection actor opens a new one
-// and replays the session on it.
+// and the calls that wait for an answer. A second actor (internal/websocket)
+// owns the WebSocket. When the WebSocket closes, the connection actor opens a
+// new one and replays the session on it.
 
 type Reply =
   Subject(Result(Dynamic, Error))
@@ -319,12 +319,7 @@ type Auth {
 }
 
 type Socket {
-  Socket(subject: Subject(stratus.InternalMessage(SocketMessage)), pid: Pid)
-}
-
-type SocketMessage {
-  SendText(String)
-  CloseSocket
+  Socket(subject: Subject(websocket.Command), pid: Pid)
 }
 
 type Pending {
@@ -421,8 +416,7 @@ fn handle(state: State, message: Message) -> actor.Next(State, Message) {
     Reconnect -> actor.continue(reconnect(state))
     Close -> {
       case state.socket {
-        Some(socket) ->
-          process.send(socket.subject, stratus.to_user_message(CloseSocket))
+        Some(socket) -> process.send(socket.subject, websocket.Close)
         None -> Nil
       }
       fail_pending(state)
@@ -443,7 +437,7 @@ fn send(state: State, method: String, params: Json, pending: Pending) -> State {
           #("params", params),
         ])
         |> json.to_string
-      process.send(socket.subject, stratus.to_user_message(SendText(frame)))
+      process.send(socket.subject, websocket.SendText(frame))
     }
     None -> Nil
   }
@@ -524,30 +518,13 @@ fn reconnect(state: State) -> State {
 
 fn open_socket(state: State, generation: Int) -> Result(Socket, String) {
   let self = state.self
-  stratus.new(state.request, Nil)
-  |> stratus.with_connect_timeout(state.timeout)
-  |> stratus.on_message(fn(socket_state, message, conn) {
-    case message {
-      stratus.Text(text) -> {
-        process.send(self, Frame(generation:, text:))
-        stratus.continue(socket_state)
-      }
-      stratus.User(SendText(text)) -> {
-        // a failed send closes the socket, and on_close reports it
-        let _ = stratus.send_text_message(conn, text)
-        stratus.continue(socket_state)
-      }
-      stratus.User(CloseSocket) -> {
-        let _ = stratus.close(conn, stratus.Normal(<<>>))
-        stratus.stop()
-      }
-      stratus.Binary(_) -> stratus.continue(socket_state)
-    }
-  })
-  |> stratus.on_close(fn(_, _) { process.send(self, SocketClosed(generation)) })
-  |> stratus.start
+  websocket.start(
+    state.request,
+    state.timeout,
+    fn(text) { process.send(self, Frame(generation:, text:)) },
+    fn() { process.send(self, SocketClosed(generation)) },
+  )
   |> result.map(fn(started) { Socket(started.data, started.pid) })
-  |> result.map_error(string.inspect)
 }
 
 fn fail_pending(state: State) -> Nil {
