@@ -18,16 +18,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Erlang/OTP
+      - name: Setup Erlang/OTP & Gleam
         uses: erlef/setup-beam@v1
         with:
           otp-version: "29.1.1"
           rebar3-version: "3"
-
-      - name: Setup Gleam
-        uses: gleam-lang/setup-gleam@v1
-        with:
-          version: "1.19.2"
+          gleam-version: "1.19.2"
 
       - name: Cache Gleam dependencies
         uses: actions/cache@v4
