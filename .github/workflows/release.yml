@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish to Hex & GitHub
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify tag matches gleam.toml
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          toml_version="$(sed -nE 's/^version = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' gleam.toml)"
+          if [[ "$tag_version" != "$toml_version" ]]; then
+            echo "Tag version (${tag_version}) does not match gleam.toml (${toml_version})" >&2
+            exit 1
+          fi
+
+      - name: Setup Erlang/OTP
+        uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29.1.1"
+          rebar3-version: "3"
+
+      - name: Setup Gleam
+        uses: gleam-lang/setup-gleam@v1
+        with:
+          version: "1.19.2"
+
+      - name: Cache Gleam dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/packages
+            ~/.cache/gleam
+          key: ${{ runner.os }}-gleam-1.19.2-${{ hashFiles('manifest.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gleam-1.19.2-
+
+      - name: Check formatting, types, and docs
+        run: |
+          gleam format --check src test
+          gleam check
+          gleam docs build
+
+      - name: Publish to Hex.pm
+        env:
+          HEXPM_API_KEY: ${{ secrets.HEXPM_API_KEY }}
+        run: |
+          if [[ -z "${HEXPM_API_KEY}" ]]; then
+            echo "HEXPM_API_KEY secret is not configured in repository settings." >&2
+            exit 1
+          fi
+          gleam publish --yes
+
+      - name: Extract changelog section
+        id: notes
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          awk -v ver="$ver" '
+            $0 ~ "^## " ver "([[:space:]]|$)" { in_section = 1; next }
+            in_section && /^## / { exit }
+            in_section { print }
+          ' CHANGELOG.md > release-notes.md
+          if [[ ! -s release-notes.md ]]; then
+            echo "Release ${GITHUB_REF_NAME}" > release-notes.md
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "${GITHUB_REF_NAME}" \
+            --notes-file release-notes.md

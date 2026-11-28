@@ -2,3 +2,43 @@
 erlang = "29.1.1"
 gleam = "1.19.2"
 rebar = "3"
+
+[tasks.fmt]
+description = "Format Gleam sources and tests"
+run = "gleam format src test"
+
+[tasks.check]
+description = "Fast local check (format, typecheck, docs, docgraph)"
+run = """
+gleam format --check src test
+gleam check
+gleam docs build
+if command -v docgraph >/dev/null 2>&1; then
+  docgraph check .
+fi
+"""
+
+[tasks.db-up]
+description = "Start local SurrealDB test container"
+run = "docker compose up -d"
+
+[tasks.db-down]
+description = "Stop and remove local SurrealDB test container"
+run = "docker compose down"
+
+[tasks.test]
+description = "Ensure SurrealDB is up and run gleam test"
+run = """
+docker compose up -d
+for _ in $(seq 1 30); do
+  if (echo >/dev/tcp/127.0.0.1/8200) 2>/dev/null; then
+    break
+  fi
+  sleep 0.5
+done
+gleam test
+"""
+
+[tasks.release]
+description = "Cut a release (usage: mise run release -- [patch|minor|major|X.Y.Z] [--dry-run])"
+run = "./scripts/release.sh"
