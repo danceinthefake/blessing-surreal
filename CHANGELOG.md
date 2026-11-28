@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (not released)
+## 0.1.0 - 2026-11-28
 
 - Connect over WebSocket with JSON messages.
 - `signin` (root, database, and record users), `authenticate` (a JWT), and `select_database`.
